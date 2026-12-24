@@ -1,0 +1,35 @@
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 var(--t-14)/1.45 var(--font); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
+h1, h2, h3 { font-weight: 500; }
+ul, ol { list-style: none; }
+button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; text-align: start; -webkit-tap-highlight-color: transparent; }
+button:disabled { cursor: not-allowed; }
+a { color: inherit; text-decoration: none; }
+svg { display: block; flex: none; }
+table { border-collapse: collapse; width: 100%; }
+th { font-weight: 400; text-align: start; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+::selection { background: var(--mark); color: #fff; }
+/* Scrollbars are hidden everywhere. Anything that scrolls sideways, and the long lists, fade at an edge while there is more to see. */
+* { scrollbar-width: none; } *::-webkit-scrollbar { display: none; }
+@property --from { syntax: '<length>'; inherits: false; initial-value: 0px; } @property --to { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@supports (animation-timeline: scroll()) {
+  .pipe, .tbl-wrap, .settings-nav, .board-wrap { mask-image: linear-gradient(to right, transparent, #000 var(--from), #000 calc(100% - var(--to)), transparent); animation: edges linear both; animation-timeline: scroll(self inline); }
+  .side-nav, .palette-list, .popover-body, .chase-list, .ask-log { mask-image: linear-gradient(to bottom, transparent, #000 var(--from), #000 calc(100% - var(--to)), transparent); animation: edges linear both; animation-timeline: scroll(self block); }
+  .board-wrap { animation-name: edge-end; }
+}
+@keyframes edges { 0% { --from: 0px; --to: 32px; } 6% { --from: 32px; } 94% { --to: 32px; } 100% { --from: 32px; --to: 0px; } }
+@keyframes edge-end { 0%, 94% { --to: 40px; } 100% { --to: 0px; } }
+.muted { color: var(--muted); } .ink2 { color: var(--ink-2); } .hot { color: var(--hot); } .good { color: var(--good); } .bad { color: var(--bad); }
+.num { text-align: end; } .strong { font-weight: 500; } .grow { flex: 1; min-width: 0; } .row { display: flex; align-items: center; gap: 8px; } .wrap { flex-wrap: wrap; }
+.stack { display: grid; gap: 16px; } .stack > * { min-width: 0; } .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip { position: fixed; inset: 8px auto auto 8px; z-index: 100; background: var(--btn); color: var(--btn-ink); padding: 8px 12px; border-radius: var(--r-m); transform: translateY(-200%); }
+.skip:focus { transform: none; }
+.scene-defs { position: absolute; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}

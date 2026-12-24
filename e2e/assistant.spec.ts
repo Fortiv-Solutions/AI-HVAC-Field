@@ -1,0 +1,185 @@
+import AxeBuilder from '@axe-core/playwright'
+import type { Page } from '@playwright/test'
+import { expect, go, test, toast } from './helpers'
+
+const panel = (page: Page) => page.getByRole('complementary', { name: 'Assistant' })
+const say = async (page: Page, q: string) => { const box = panel(page).getByLabel('Ask the assistant'); await box.fill(q); await box.press('Enter') }
+const open = async (page: Page, route: string) => { await go(page, route); await expect(page.getByRole('heading').first()).toBeVisible(); await page.keyboard.press('Control+j'); await expect(panel(page).getByLabel('Ask the assistant')).toBeFocused() }
+
+test('ask, approve several at once, undo, then skip', async ({ page }) => {
+  await open(page, 'invoices')
+  await say(page, 'Remind everyone who is late')
+  const box = panel(page).getByRole('group', { name: 'Suggested steps' })
+  await box.getByRole('checkbox', { name: 'Remind Cedar Court' }).uncheck()
+  await box.getByRole('button', { name: 'Send 2 reminders' }).click()
+  await toast(page, '2 reminders sent')
+  await expect(box.getByText('Reminder sent')).toHaveCount(2)
+  await expect(page.getByText('Reminded')).toHaveCount(1)
+  await page.locator('.toast').getByRole('button', { name: 'Undo' }).first().click()
+  await expect(box.getByText('Reminder sent')).toHaveCount(0)
+  await box.getByRole('button', { name: 'Skip all' }).click()
+  await expect(box.getByText('Skipped')).toHaveCount(3)
+  await box.getByRole('button', { name: 'Bring back' }).first().click()
+  await expect(box.getByRole('button', { name: 'Send reminder' })).toBeVisible()
+})
+test('the plan for today leads to a real booking', async ({ page }) => {
+  await go(page, 'today')
+  await page.getByRole('button', { name: 'Send Dana to Ruth Adams' }).click()
+  await panel(page).getByRole('button', { name: 'Book', exact: true }).click()
+  await toast(page, 'Ruth Adams booked')
+  await expect(page.locator('.alert')).toHaveCount(0)
+  await expect(panel(page).getByText('Ruth Adams booked')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Send Dana to Ruth Adams' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Review all' }).click()
+  await expect(panel(page).getByRole('group', { name: 'Suggested steps' })).toBeVisible()
+})
+test('a pasted message becomes a job', async ({ page }) => {
+  await go(page, 'today')
+  await page.getByRole('button', { name: 'New job' }).first().click()
+  const d = page.getByRole('dialog', { name: 'New job' })
+  await d.getByLabel('Start from a message').fill('My name is Ines Moreau, 612 555 0199. No heat, can someone come tomorrow after 1pm?')
+  await d.getByRole('button', { name: 'Fill in' }).click()
+  await expect(d.getByRole('status')).toContainText('Ines Moreau, a new customer')
+  await expect(d.getByLabel('Phone')).toHaveValue('612 555 0199')
+  await expect(d.getByLabel('Needs someone today')).not.toBeChecked()
+  await d.getByRole('button', { name: 'Book job' }).click()
+  await toast(page, 'Job booked')
+  await expect(page.getByRole('dialog', { name: /Ines Moreau/ })).toContainText('Tomorrow')
+})
+test('edit a suggested message before it goes', async ({ page }) => {
+  await go(page, 'customers/priya-raman')
+  await page.getByRole('button', { name: 'Write a reminder' }).click()
+  await panel(page).getByRole('button', { name: 'Edit message' }).click()
+  const d = page.getByRole('dialog', { name: 'Remind Priya Raman' })
+  await expect(d.getByLabel('Message')).toHaveValue(/\$864/)
+  await d.getByRole('button', { name: 'Send reminder' }).click()
+  await toast(page, 'Reminder sent')
+  await expect(panel(page).getByText('Already contacted today')).toBeVisible()
+})
+test('offline sends nothing, and another person starts clean', async ({ page, context }) => {
+  await open(page, 'invoices')
+  await say(page, 'Remind Harlow Dental')
+  await context.setOffline(true)
+  await panel(page).getByRole('button', { name: 'Send reminder' }).click()
+  await toast(page, 'You are offline, so nothing was sent.')
+  await context.setOffline(false)
+  await page.getByRole('button', { name: /account menu/ }).first().click()
+  await page.getByRole('menuitemcheckbox', { name: /Devon Hale/ }).click()
+  await expect(panel(page).getByText('Remind Harlow Dental')).toHaveCount(0)
+  await say(page, 'How did we do last month?')
+  await expect(panel(page).locator('.msg')).not.toContainText('$')
+})
+test('phone: covers the page, closes on Escape and on a link', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await go(page, 'today')
+  const button = page.locator('.top').getByRole('button', { name: 'Assistant' })
+  await button.click()
+  await expect(page.locator('.main')).toHaveAttribute('inert', '')
+  await panel(page).getByRole('button', { name: 'Who owes us money?' }).click()
+  await panel(page).locator('.found').getByRole('link', { name: /Harlow Dental/ }).click()
+  await expect(panel(page)).toHaveCount(0)
+  await expect(page).toHaveURL(/invoices\/1041/)
+  await button.click()
+  await page.keyboard.press('Escape')
+  await expect(panel(page)).toHaveCount(0)
+  await expect(button).toBeFocused()
+})
+for (const theme of ['light', 'dark']) for (const width of [1440, 1024, 390]) test(`assistant is accessible at ${width} in ${theme}`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 860 })
+  await page.addInitScript((t) => localStorage.setItem('callout-prefs', JSON.stringify({ state: { theme: t, collapsed: false }, version: 1 })), theme)
+  await go(page, 'invoices')
+  await page.getByRole('button', { name: 'Assistant' }).first().click()
+  await say(page, 'Who owes us money?'); await say(page, 'Plan my day')
+  await expect(panel(page).getByRole('group')).toBeVisible()
+  await page.waitForTimeout(300)
+  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()
+  expect(violations.map((v) => `${v.id}: ${v.nodes[0].target} ${v.nodes[0].any[0]?.message ?? ''}`)).toEqual([])
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+})
+
+/* ---------- Claude, with the service played by the test ---------- */
+type Block = { text: string } | { tool: string; input: unknown }
+const sse = (blocks: Block[], stop: string) => {
+  const ev = (type: string, d: object) => `event: ${type}\ndata: ${JSON.stringify({ type, ...d })}\n\n`
+  const usage = { input_tokens: 10, output_tokens: 10, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 }
+  return ev('message_start', { message: { id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-6', content: [], stop_reason: null, stop_sequence: null, usage } })
+    + blocks.map((b, index) => ('text' in b
+      ? ev('content_block_start', { index, content_block: { type: 'text', text: '' } }) + ev('content_block_delta', { index, delta: { type: 'text_delta', text: b.text } })
+      : ev('content_block_start', { index, content_block: { type: 'tool_use', id: `toolu_${b.tool}`, name: b.tool, input: {} } }) + ev('content_block_delta', { index, delta: { type: 'input_json_delta', partial_json: JSON.stringify(b.input) } })) + ev('content_block_stop', { index })).join('')
+    + ev('message_delta', { delta: { stop_reason: stop, stop_sequence: null }, usage }) + ev('message_stop', {})
+}
+const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }
+interface Sent { model: string; system: string; messages: { role: string; content: string | { type: string; content?: string; is_error?: boolean }[] }[]; tools?: { name: string }[]; fallbacks: string; output_config: { effort: string } }
+async function claude(page: Page, reply: (body: Sent, n: number) => { status?: number; body: string }) {
+  const sent: Sent[] = []
+  await page.route('https://api.anthropic.com/**', async (r) => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors })
+    if (r.request().url().includes('/v1/models/')) { const ok = r.request().headers().authorization === 'Bearer sk-ant-test-good'; return r.fulfill({ status: ok ? 200 : 401, headers: cors, contentType: 'application/json', body: JSON.stringify(ok ? { type: 'model', id: 'claude-opus-5-6', display_name: 'Claude', created_at: '2026-01-01T00:00:00Z' } : { type: 'error', error: { type: 'authentication_error', message: 'invalid key' } }) }) }
+    sent.push(r.request().postDataJSON() as Sent)
+    const a = reply(sent.at(-1)!, sent.length)
+    return r.fulfill({ status: a.status ?? 200, headers: cors, contentType: a.status ? 'application/json' : 'text/event-stream', body: a.body })
+  })
+  return sent
+}
+const connect = async (page: Page) => {
+  await go(page, 'settings/assistant')
+  await page.getByLabel('Anthropic API key').fill('sk-ant-test-good')
+  await page.getByRole('button', { name: 'Connect Claude' }).click()
+  await toast(page, 'Claude is connected')
+}
+test('Claude looks things up and suggests, and only the person changes records', async ({ page }) => {
+  const sent = await claude(page, (_, n) => ({ body: n === 1 ? sse([{ text: 'Let me check.' }, { tool: 'list_invoices', input: { which: 'late' } }], 'tool_use')
+    : n === 2 ? sse([{ tool: 'propose_reminder', input: { invoice_number: '1041', message: 'Hello, invoice 1041 for $3,480 is late.' } }, { tool: 'propose_reminder', input: { invoice_number: '9999', message: 'x' } }], 'tool_use')
+      : sse([{ text: n === 3 ? 'Harlow Dental is 21 days late on invoice 1041.\n- I wrote a reminder.' : 'Good.' }], 'end_turn') }))
+  await connect(page)
+  await page.keyboard.press('Control+j')
+  await say(page, 'Chase the worst one')
+  await expect(panel(page).getByText('is 21 days late on')).toBeVisible()
+  expect(sent[0]).toMatchObject({ model: 'claude-opus-5-6', fallbacks: 'default', output_config: { effort: 'medium' } })
+  expect(sent[1].messages.at(-1)!.content[0]).toMatchObject({ type: 'tool_result' })
+  expect((sent[1].messages.at(-1)!.content as { content: string }[])[0].content).toContain('Harlow Dental')
+  expect(sent[2].messages.at(-1)!.content).toMatchObject([{ type: 'tool_result' }, { type: 'tool_result', is_error: true }])
+  await expect(panel(page).getByRole('link', { name: 'invoice 1041' })).toHaveAttribute('href', '#/invoices/1041')
+  await go(page, 'invoices/1041')
+  await expect(page.locator('.split-side .log')).not.toContainText('Jan 14')
+  await panel(page).getByRole('button', { name: 'Send reminder' }).click()
+  await expect(page.locator('.split-side .log')).toContainText('Jan 14')
+  await say(page, 'Thank you')
+  await expect(panel(page).getByText('Good.')).toBeVisible()
+  expect(sent[3].messages.at(-1)!.content).toContain('approved "Remind Harlow Dental"')
+  expect(sent[3].system).toBe(sent[0].system)
+})
+test('a refused key is not kept, and the key stays out of the records', async ({ page }) => {
+  await claude(page, () => ({ body: '' }))
+  await go(page, 'settings/assistant')
+  await page.getByLabel('Anthropic API key').fill('sk-ant-wrong')
+  await page.getByRole('button', { name: 'Connect Claude' }).click()
+  await expect(page.getByRole('alert')).toContainText('Claude did not accept the key')
+  expect(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }).includes('sk-ant'))).toBe(false)
+  await connect(page)
+  const where = await page.evaluate(() => [JSON.stringify(localStorage).includes('sk-ant'), JSON.stringify(sessionStorage).includes('sk-ant')])
+  expect(where).toEqual([false, true])
+  await page.getByRole('button', { name: 'Disconnect' }).click()
+  expect(await page.evaluate(() => JSON.stringify(sessionStorage).includes('sk-ant'))).toBe(false)
+  await expect(page.getByLabel('Anthropic API key')).toBeVisible()
+})
+test('when Claude declines, the built-in answers still work', async ({ page }) => {
+  await claude(page, () => ({ body: sse([], 'refusal') }))
+  await connect(page)
+  await page.keyboard.press('Control+j')
+  await say(page, 'Who owes us money?')
+  await expect(panel(page).getByRole('alert')).toContainText('Claude declined to answer that.')
+  await panel(page).getByRole('button', { name: 'Use built-in answers' }).click()
+  await expect(panel(page).getByText('$13,613 is unpaid')).toBeVisible()
+})
+test('Claude fills in a job from a message, checked against the records', async ({ page }) => {
+  const sent = await claude(page, () => ({ body: sse([{ text: JSON.stringify({ customer: 'Ruth Adams', phone: '', address: '', job_type_id: 'noheat', needs_someone_today: true, date: '', time: '', technician: '', problem: 'No heat since last night.' }) }], 'end_turn') }))
+  await connect(page)
+  await page.getByRole('button', { name: 'New job' }).first().click()
+  const d = page.getByRole('dialog', { name: 'New job' })
+  await d.getByLabel('Start from a message').fill('ruth here, freezing')
+  await d.getByRole('button', { name: 'Fill in' }).click()
+  await expect(d.getByLabel('What did they say?')).toHaveValue('No heat since last night.')
+  await expect(d.getByText('682 Alder Street')).toBeVisible()
+  expect(sent[0].tools).toBeUndefined()
+})

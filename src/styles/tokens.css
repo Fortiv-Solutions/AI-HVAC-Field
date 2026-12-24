@@ -1,0 +1,38 @@
+:root {
+  --font: 'Instrument Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --t-12: 0.75rem; --t-13: 0.8125rem; --t-14: 0.875rem; --t-16: 1rem; --t-22: 1.375rem; --t-30: 1.875rem;
+  --r-s: 6px; --r-m: 8px; --r-l: 12px;
+  --side: 240px;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --tone-0: #a9572f; --tone-1: #3f7d6b; --tone-2: #5d6aa8; --tone-3: #8a5a86; --tone-4: #7a7444; --tone-5: #45788f;
+}
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #09090b; --side-bg: #0d0d0f; --band: #101013; --raised: #17171a; --hover: #131316; --active: #1c1c20; --badge: #2f2f35;
+  --float: #18181c; --field: #111114;
+  --line: rgb(255 255 255 / 0.075); --line-strong: rgb(255 255 255 / 0.15); --field-line: #5b5b63;
+  --ink: #f3f2ef; --ink-2: #b9b8b6; --muted: #8f8e93;
+  --hot: #f79d62; --hot-wash: rgb(247 157 98 / 0.1); --good: #6fbf97; --bad: #f08a7c;
+  --btn: #f0eeea; --btn-ink: #17171a; --btn-hover: #ffffff;
+  --mark: #d9692a; --mark-soft: #55331f; --grid: rgb(255 255 255 / 0.07);
+  --focus: #f79d62; --halo: #e8702c; --scrim: rgb(0 0 0 / 0.6);
+  --shadow: 0 0 0 1px rgb(255 255 255 / 0.08), 0 16px 48px rgb(0 0 0 / 0.55);
+  --slab-t: #0f0f12; --slab-l: #0b0b0d; --slab-r: #0c0c0f; --slab-edge: #26262b;
+  --cut-line: #74747e; --cut-fill: rgb(255 255 255 / 0.025);
+}
+[data-theme='light'] {
+  color-scheme: light;
+  --bg: #ffffff; --side-bg: #f7f7f8; --band: #f8f8f9; --raised: #f1f1f3; --hover: #f8f8f9; --active: #ececef; --badge: #dcdce1;
+  --float: #ffffff; --field: #ffffff;
+  --line: rgb(18 18 23 / 0.09); --line-strong: rgb(18 18 23 / 0.18); --field-line: #8c8c95;
+  --ink: #17171a; --ink-2: #45454c; --muted: #6a6a72;
+  --hot: #b04a12; --hot-wash: rgb(217 105 42 / 0.09); --good: #1f7a50; --bad: #b3382a;
+  --btn: #17171a; --btn-ink: #ffffff; --btn-hover: #333338;
+  --mark: #d9692a; --mark-soft: #f3cdb5; --grid: rgb(18 18 23 / 0.08);
+  --focus: #b04a12; --halo: #f08a48; --scrim: rgb(18 18 23 / 0.32);
+  --shadow: 0 0 0 1px rgb(18 18 23 / 0.08), 0 16px 48px rgb(18 18 23 / 0.16);
+  --slab-t: #f4f4f6; --slab-l: #e6e6ea; --slab-r: #ececef; --slab-edge: #d6d6dc;
+  --cut-line: #8d8d98; --cut-fill: rgb(18 18 23 / 0.025);
+}
+/* Floating layers sit higher, so the greys on them step up too. */
+[data-theme='dark'] :is(.sheet, .dialog, .menu, .toast, .alert, .popover, .bulk) { --raised: #26262b; --active: #303036; --band: #1e1e23; --field: #111114; }
